@@ -1,0 +1,67 @@
+.card {
+  background-color: #ffffff;
+  border-radius: 12rpx;
+  overflow: hidden;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.06);
+}
+
+.card__image {
+  width: 100%;
+  height: 320rpx;
+  display: block;
+}
+
+.card__video-wrap {
+  width: 100%;
+  height: 320rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  position: relative;
+}
+
+.card__play {
+  font-size: 64rpx;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.card__video-tag {
+  position: absolute;
+  top: 16rpx;
+  right: 16rpx;
+  font-size: 20rpx;
+  color: #ffffff;
+  background-color: rgba(0, 0, 0, 0.4);
+  padding: 4rpx 12rpx;
+  border-radius: 6rpx;
+}
+
+.card__info {
+  padding: 16rpx 20rpx 20rpx;
+}
+
+.card__title {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 500;
+  color: #333333;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8rpx;
+}
+
+.card__category {
+  font-size: 22rpx;
+  color: #07c160;
+  background-color: rgba(7, 193, 96, 0.1);
+  padding: 4rpx 12rpx;
+  border-radius: 6rpx;
+}

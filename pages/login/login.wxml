@@ -1,0 +1,15 @@
+<view class="login-page">
+  <view class="login-card">
+    <text class="login-card__title">图库</text>
+    <text class="login-card__desc">图片与表情包</text>
+
+    <view wx:if="{{loading}}" class="login-status">
+      <text>微信登录中...</text>
+    </view>
+
+    <view wx:else class="login-status">
+      <text class="login-status__error">{{error}}</text>
+      <view class="btn-primary" bindtap="retryLogin">重新登录</view>
+    </view>
+  </view>
+</view>

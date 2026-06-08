@@ -1,0 +1,63 @@
+<view class="container" wx:if="{{!loading && image}}">
+  <video
+    wx:if="{{image.type === 'video' && !editing}}"
+    class="detail-video"
+    src="{{image.url}}"
+    controls
+    show-center-play-btn
+  />
+  <image
+    wx:elif="{{!editing}}"
+    class="detail-image"
+    src="{{image.url}}"
+    mode="widthFix"
+    bindtap="previewImage"
+  />
+
+  <view wx:if="{{!editing}}" class="detail-info">
+    <text class="detail-info__title">{{image.title}}</text>
+    <text wx:if="{{image.description}}" class="detail-info__desc">{{image.description}}</text>
+    <view class="detail-info__meta">
+      <text class="detail-info__category">{{image.categoryLabel || image.category}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{editing}}" class="edit-form">
+    <view class="form-item">
+      <text class="form-item__label">标题</text>
+      <input class="form-item__input" value="{{editForm.title}}" bindinput="onEditTitleInput" maxlength="50" />
+    </view>
+    <view class="form-item">
+      <text class="form-item__label">描述</text>
+      <textarea class="form-item__textarea" value="{{editForm.description}}" bindinput="onEditDescInput" maxlength="200" auto-height />
+    </view>
+    <view class="form-item">
+      <text class="form-item__label">大类</text>
+      <picker mode="selector" range="{{categories}}" value="{{categoryIndex}}" bindchange="onEditCategoryChange">
+        <view class="picker">{{editForm.category}}</view>
+      </picker>
+    </view>
+    <view wx:if="{{subCategories.length > 0}}" class="form-item">
+      <text class="form-item__label">小类</text>
+      <picker mode="selector" range="{{subCategories}}" value="{{subCategoryIndex}}" bindchange="onEditSubCategoryChange">
+        <view class="picker">{{editForm.subCategory}}</view>
+      </picker>
+    </view>
+    <view class="edit-actions">
+      <view class="btn-secondary" bindtap="cancelEdit">取消</view>
+      <view class="btn-primary" bindtap="submitEdit">保存修改</view>
+    </view>
+  </view>
+
+  <view wx:if="{{!editing}}" class="actions">
+    <view class="btn-primary" bindtap="saveMedia">{{saving ? '保存中...' : '保存到相册'}}</view>
+    <view wx:if="{{isAdmin}}" class="admin-actions">
+      <view class="btn-secondary" bindtap="startEdit">编辑</view>
+      <view class="btn-danger" bindtap="deleteMedia">删除</view>
+    </view>
+  </view>
+</view>
+
+<view wx:if="{{loading}}" class="loading">
+  <text>加载中...</text>
+</view>

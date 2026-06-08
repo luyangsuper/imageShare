@@ -1,0 +1,11 @@
+{
+  "name": "imageshare",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "server": "npm run dev --prefix server",
+    "server:install": "npm install --prefix server",
+    "server:start": "npm start --prefix server",
+    "server:stop": "powershell -ExecutionPolicy Bypass -File scripts/stop-server.ps1"
+  }
+}

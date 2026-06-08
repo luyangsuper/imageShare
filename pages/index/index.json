@@ -1,0 +1,7 @@
+{
+  "usingComponents": {
+    "image-card": "/components/image-card/image-card"
+  },
+  "enablePullDownRefresh": true,
+  "navigationBarTitleText": "发现"
+}

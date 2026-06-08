@@ -1,0 +1,83 @@
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 32rpx;
+}
+
+.header__main {
+  flex: 1;
+}
+
+.header__title {
+  display: block;
+  font-size: 44rpx;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.header__desc {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 26rpx;
+  color: #999999;
+}
+
+.user-badge {
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background-color: #f0f0f0;
+  color: #666666;
+  font-size: 22rpx;
+  white-space: nowrap;
+}
+
+.user-badge--admin {
+  background: linear-gradient(135deg, #ffd700 0%, #ffb347 100%);
+  color: #7a4f01;
+  font-weight: 600;
+}
+
+.fab {
+  position: fixed;
+  right: 40rpx;
+  bottom: 80rpx;
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: 50%;
+  background-color: #07c160;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8rpx 24rpx rgba(7, 193, 96, 0.4);
+}
+
+.fab__icon {
+  color: #ffffff;
+  font-size: 56rpx;
+  line-height: 1;
+  font-weight: 300;
+}
+
+.image-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20rpx;
+}
+
+.loading,
+.no-more {
+  text-align: center;
+  padding: 32rpx;
+  color: #999999;
+  font-size: 26rpx;
+}
+
+.empty-state__hint {
+  margin-top: 16rpx;
+  font-size: 24rpx;
+  color: #bbbbbb;
+  text-align: center;
+  line-height: 1.5;
+  padding: 0 32rpx;
+}

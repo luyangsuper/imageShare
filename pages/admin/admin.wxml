@@ -1,0 +1,77 @@
+<view class="container">
+  <view class="upload-header">
+    <text class="upload-header__title">上传内容</text>
+  </view>
+
+  <view class="form">
+    <view class="form-item">
+      <text class="form-item__label">大类</text>
+      <picker mode="selector" range="{{categories}}" value="{{categoryIndex}}" bindchange="onCategoryChange">
+        <view class="picker">
+          <text>{{category}}</text>
+          <text class="picker__arrow">▼</text>
+        </view>
+      </picker>
+    </view>
+    <view wx:if="{{subCategories.length > 0}}" class="form-item">
+      <text class="form-item__label">小类</text>
+      <picker mode="selector" range="{{subCategories}}" value="{{subCategoryIndex}}" bindchange="onSubCategoryChange">
+        <view class="picker">
+          <text>{{subCategory}}</text>
+          <text class="picker__arrow">▼</text>
+        </view>
+      </picker>
+    </view>
+  </view>
+
+  <view class="preview" bindtap="chooseFile">
+    <video
+      wx:if="{{tempFilePath && mediaType === 'video'}}"
+      class="preview__video"
+      src="{{tempFilePath}}"
+      controls
+    />
+    <image
+      wx:elif="{{tempFilePath}}"
+      class="preview__image"
+      src="{{tempFilePath}}"
+      mode="aspectFill"
+    />
+    <view wx:else class="preview__placeholder">
+      <text class="preview__icon">+</text>
+      <text class="preview__text">{{category === '视频' ? '点击选择视频' : '点击选择图片'}}</text>
+    </view>
+    <view wx:if="{{tempFilePath}}" class="preview__clear" catchtap="clearFile">×</view>
+  </view>
+
+  <view class="form">
+    <view class="form-item">
+      <text class="form-item__label">标题</text>
+      <input
+        class="form-item__input"
+        placeholder="选填，默认用文件名"
+        value="{{title}}"
+        bindinput="onTitleInput"
+        maxlength="50"
+      />
+    </view>
+    <view class="form-item">
+      <text class="form-item__label">描述</text>
+      <textarea
+        class="form-item__textarea"
+        placeholder="选填"
+        value="{{description}}"
+        bindinput="onDescInput"
+        maxlength="200"
+        auto-height
+      />
+    </view>
+  </view>
+
+  <view
+    class="btn-primary submit-btn {{uploading ? 'submit-btn--disabled' : ''}}"
+    bindtap="submit"
+  >
+    {{uploading ? '上传中...' : '发布到图库'}}
+  </view>
+</view>
