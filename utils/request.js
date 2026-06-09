@@ -1,14 +1,15 @@
-const { BASE_URL } = require('./config')
+const { getBaseUrl } = require('./config')
 const auth = require('./auth')
 
 const request = (options) => {
   const { url, method = 'GET', data = {}, header = {}, authRequired = true } = options
   const isJson = (header['content-type'] || '').includes('application/json')
   const token = auth.getToken()
+  const baseUrl = getBaseUrl()
 
   return new Promise((resolve, reject) => {
     wx.request({
-      url: `${BASE_URL}${url}`,
+      url: `${baseUrl}${url}`,
       method,
       data: isJson && method !== 'GET' ? JSON.stringify(data) : data,
       header: {
@@ -29,11 +30,20 @@ const request = (options) => {
           return
         }
 
+        if (res.statusCode === 404) {
+          reject(new Error(
+            (res.data && res.data.message) || '接口不存在，请执行 npm run server 重启后台'
+          ))
+          return
+        }
+
         const message = (res.data && res.data.message) || `请求失败(${res.statusCode})`
         reject(new Error(message))
       },
       fail: (err) => {
-        reject(new Error(err.errMsg || '网络请求失败，请确认后台已启动'))
+        reject(new Error(
+          `${err.errMsg || '网络请求失败'}（${baseUrl}${url}）`
+        ))
       }
     })
   })

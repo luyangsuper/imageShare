@@ -1,28 +1,136 @@
-<view class="container" wx:if="{{!loading && image}}">
-  <video
-    wx:if="{{image.type === 'video' && !editing}}"
-    class="detail-video"
-    src="{{image.url}}"
-    controls
-    show-center-play-btn
-  />
-  <image
-    wx:elif="{{!editing}}"
-    class="detail-image"
-    src="{{image.url}}"
-    mode="widthFix"
-    bindtap="previewImage"
-  />
+<view class="container {{image.type === 'pack' ? 'container--pack' : ''}} theme-{{themeKey}}" style="{{themeStyle}}" wx:if="{{!loading && image}}">
+  <block wx:if="{{image.type === 'pack' && !editing}}">
+    <view class="pack-page">
+      <view class="pack-header">
+        <image class="pack-header__cover" src="{{image.url}}" mode="aspectFill" />
+        <view class="pack-header__info">
+          <text class="pack-header__title">{{image.title}}</text>
+          <text wx:if="{{image.description}}" class="pack-header__desc">{{image.description}}</text>
+          <view class="pack-header__meta">
+            <text class="detail-info__category">{{image.categoryLabel || image.category}}</text>
+            <text class="pack-header__count">共 {{image.items.length}} 张</text>
+          </view>
+        </view>
+      </view>
 
-  <view wx:if="{{!editing}}" class="detail-info">
-    <text class="detail-info__title">{{image.title}}</text>
-    <text wx:if="{{image.description}}" class="detail-info__desc">{{image.description}}</text>
-    <view class="detail-info__meta">
-      <text class="detail-info__category">{{image.categoryLabel || image.category}}</text>
+      <view class="pack-grid">
+        <image
+          wx:for="{{image.items}}"
+          wx:key="id"
+          class="pack-grid__img"
+          src="{{item.url}}"
+          mode="aspectFill"
+          bindtap="previewPackItem"
+          data-index="{{index}}"
+        />
+      </view>
     </view>
-  </view>
+  </block>
 
-  <view wx:if="{{editing}}" class="edit-form">
+  <block wx:elif="{{!editing}}">
+    <view class="media-card">
+      <video
+        wx:if="{{image.type === 'video'}}"
+        class="detail-video"
+        src="{{image.url}}"
+        controls
+        show-center-play-btn
+      />
+      <image
+        wx:else
+        class="detail-image"
+        src="{{image.url}}"
+        mode="widthFix"
+        bindtap="previewImage"
+      />
+    </view>
+
+    <view class="detail-info">
+      <text class="detail-info__title">{{image.title}}</text>
+      <text wx:if="{{image.description}}" class="detail-info__desc">{{image.description}}</text>
+      <view class="detail-info__meta">
+        <text class="detail-info__category">{{image.categoryLabel || image.category}}</text>
+      </view>
+    </view>
+  </block>
+
+  <view wx:if="{{editing}}" class="edit-form form-card">
+    <block wx:if="{{image.type === 'pack'}}">
+      <view class="edit-section">
+        <view class="edit-section__head">
+          <text class="edit-section__title">预览图</text>
+          <text class="edit-section__hint">点击可更换</text>
+        </view>
+        <view class="edit-cover" bindtap="chooseEditPreview">
+          <image class="edit-cover__image" src="{{editPreviewSrc}}" mode="aspectFill" />
+          <view wx:if="{{editPreviewPath}}" class="edit-cover__clear" catchtap="clearEditPreview">
+            <icon name="close" size="xs" />
+          </view>
+        </view>
+      </view>
+
+      <view class="edit-section">
+        <view class="edit-section__head">
+          <text class="edit-section__title">表情包内容</text>
+          <text class="edit-section__hint">已选 {{editPackItems.length}} / {{maxPackItems}} 张</text>
+        </view>
+        <view class="edit-pack-grid">
+          <view class="edit-pack-grid__item" wx:for="{{editPackItems}}" wx:key="index">
+            <image
+              class="edit-pack-grid__img"
+              src="{{item.src}}"
+              mode="aspectFill"
+              bindtap="replaceEditPackItem"
+              data-index="{{index}}"
+            />
+            <view class="edit-pack-grid__remove" catchtap="removeEditPackItem" data-index="{{index}}">
+              <icon name="close" size="xs" />
+            </view>
+          </view>
+          <view
+            wx:if="{{editPackItems.length < maxPackItems}}"
+            class="edit-pack-grid__add"
+            bindtap="chooseEditPackItems"
+          >
+            <icon name="plusDark" size="md" />
+            <text>添加</text>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <block wx:else>
+      <view class="edit-section">
+        <view class="edit-section__head">
+          <text class="edit-section__title">{{editIsVideo ? '视频' : '图片'}}</text>
+          <text class="edit-section__hint">点击下方区域更换</text>
+        </view>
+        <view class="edit-preview">
+          <video
+            wx:if="{{editIsVideo}}"
+            class="edit-preview__video"
+            src="{{editFilePath || image.url}}"
+            object-fit="contain"
+            show-center-play-btn="{{false}}"
+            controls="{{false}}"
+          />
+          <image
+            wx:else
+            class="edit-preview__image"
+            src="{{editFilePath || image.url}}"
+            mode="aspectFill"
+          />
+          <view class="edit-preview__overlay" bindtap="chooseEditFile">
+            <icon name="uploadWhite" size="sm" />
+            <text>{{editIsVideo ? '更换视频' : '更换图片'}}</text>
+          </view>
+          <view wx:if="{{editFilePath}}" class="edit-preview__clear" catchtap="clearEditFile">
+            <icon name="close" size="xs" />
+          </view>
+        </view>
+      </view>
+    </block>
+
     <view class="form-item">
       <text class="form-item__label">标题</text>
       <input class="form-item__input" value="{{editForm.title}}" bindinput="onEditTitleInput" maxlength="50" />
@@ -34,30 +142,48 @@
     <view class="form-item">
       <text class="form-item__label">大类</text>
       <picker mode="selector" range="{{categories}}" value="{{categoryIndex}}" bindchange="onEditCategoryChange">
-        <view class="picker">{{editForm.category}}</view>
+        <view class="picker-box">
+          <text>{{editForm.category}}</text>
+          <icon name="chevronDown" size="xs" />
+        </view>
       </picker>
     </view>
     <view wx:if="{{subCategories.length > 0}}" class="form-item">
       <text class="form-item__label">小类</text>
       <picker mode="selector" range="{{subCategories}}" value="{{subCategoryIndex}}" bindchange="onEditSubCategoryChange">
-        <view class="picker">{{editForm.subCategory}}</view>
+        <view class="picker-box">
+          <text>{{editForm.subCategory}}</text>
+          <icon name="chevronDown" size="xs" />
+        </view>
       </picker>
     </view>
     <view class="edit-actions">
       <view class="btn-secondary" bindtap="cancelEdit">取消</view>
-      <view class="btn-primary" bindtap="submitEdit">保存修改</view>
+      <view class="btn-primary {{savingEdit ? 'btn-primary--loading' : ''}}" bindtap="submitEdit">
+        <text>{{savingEdit ? editProgressText : '保存修改'}}</text>
+      </view>
     </view>
   </view>
 
   <view wx:if="{{!editing}}" class="actions">
-    <view class="btn-primary" bindtap="saveMedia">{{saving ? '保存中...' : '保存到相册'}}</view>
+    <view class="btn-primary" bindtap="saveMedia">
+      <icon name="download" size="sm" />
+      <text>{{saving ? saveProgressText : (image.type === 'pack' ? '批量保存到相册' : '保存到相册')}}</text>
+    </view>
     <view wx:if="{{isAdmin}}" class="admin-actions">
-      <view class="btn-secondary" bindtap="startEdit">编辑</view>
-      <view class="btn-danger" bindtap="deleteMedia">删除</view>
+      <view class="btn-secondary" bindtap="startEdit">
+        <icon name="edit" size="sm" />
+        <text>编辑</text>
+      </view>
+      <view class="btn-danger" bindtap="deleteMedia">
+        <icon name="trash" size="sm" />
+        <text>删除</text>
+      </view>
     </view>
   </view>
 </view>
 
-<view wx:if="{{loading}}" class="loading">
+<view wx:if="{{loading}}" class="loading-wrap theme-{{themeKey}}" style="{{themeStyle}}">
+  <view class="loading-dot"></view>
   <text>加载中...</text>
 </view>

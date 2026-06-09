@@ -1,0 +1,9 @@
+{
+  "name": "getTempUrls",
+  "version": "1.0.0",
+  "description": "获取云存储临时访问链接，绕过免费版仅创建者可读限制",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

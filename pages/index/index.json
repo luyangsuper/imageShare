@@ -1,7 +1,11 @@
 {
   "usingComponents": {
-    "image-card": "/components/image-card/image-card"
+    "image-card": "/components/image-card/image-card",
+    "icon": "/components/icon/icon"
   },
-  "enablePullDownRefresh": true,
-  "navigationBarTitleText": "发现"
+  "navigationBarTitleText": "发现",
+  "navigationBarBackgroundColor": "#f4f1ec",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#f4f1ec",
+  "disableScroll": true
 }

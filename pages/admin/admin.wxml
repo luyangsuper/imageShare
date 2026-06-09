@@ -1,55 +1,108 @@
-<view class="container">
+<view class="container theme-{{themeKey}}" style="{{themeStyle}}">
   <view class="upload-header">
-    <text class="upload-header__title">上传内容</text>
+    <view class="upload-header__left">
+      <icon name="upload" size="md" />
+      <text class="upload-header__title">上传内容</text>
+    </view>
   </view>
 
-  <view class="form">
+  <view class="form-card">
     <view class="form-item">
       <text class="form-item__label">大类</text>
       <picker mode="selector" range="{{categories}}" value="{{categoryIndex}}" bindchange="onCategoryChange">
-        <view class="picker">
+        <view class="picker-box">
           <text>{{category}}</text>
-          <text class="picker__arrow">▼</text>
+          <icon name="chevronDown" size="xs" />
         </view>
       </picker>
     </view>
     <view wx:if="{{subCategories.length > 0}}" class="form-item">
       <text class="form-item__label">小类</text>
       <picker mode="selector" range="{{subCategories}}" value="{{subCategoryIndex}}" bindchange="onSubCategoryChange">
-        <view class="picker">
+        <view class="picker-box">
           <text>{{subCategory}}</text>
-          <text class="picker__arrow">▼</text>
+          <icon name="chevronDown" size="xs" />
         </view>
       </picker>
     </view>
   </view>
 
-  <view class="preview" bindtap="chooseFile">
-    <video
-      wx:if="{{tempFilePath && mediaType === 'video'}}"
-      class="preview__video"
-      src="{{tempFilePath}}"
-      controls
-    />
-    <image
-      wx:elif="{{tempFilePath}}"
-      class="preview__image"
-      src="{{tempFilePath}}"
-      mode="aspectFill"
-    />
-    <view wx:else class="preview__placeholder">
-      <text class="preview__icon">+</text>
-      <text class="preview__text">{{category === '视频' ? '点击选择视频' : '点击选择图片'}}</text>
+  <block wx:if="{{isPackMode}}">
+    <view class="section">
+      <view class="section__head">
+        <text class="section__title">预览图</text>
+        <text class="section__hint">显示在首页卡片封面</text>
+      </view>
+      <view class="cover-box" bindtap="choosePreview">
+        <image wx:if="{{previewPath}}" class="cover-box__image" src="{{previewPath}}" mode="aspectFill" />
+        <view wx:else class="cover-box__placeholder">
+          <icon name="plusDark" size="md" />
+          <text>选择预览图</text>
+        </view>
+        <view wx:if="{{previewPath}}" class="cover-box__clear" catchtap="clearPreview">
+          <icon name="close" size="xs" />
+        </view>
+      </view>
     </view>
-    <view wx:if="{{tempFilePath}}" class="preview__clear" catchtap="clearFile">×</view>
-  </view>
 
-  <view class="form">
+    <view class="section">
+      <view class="section__head">
+        <text class="section__title">表情包内容</text>
+        <text class="section__hint">已选 {{packItems.length}} / {{maxPackItems}} 张</text>
+      </view>
+      <view class="pack-grid">
+        <view class="pack-grid__item" wx:for="{{packItems}}" wx:key="*this">
+          <image class="pack-grid__img" src="{{item}}" mode="aspectFill" />
+          <view class="pack-grid__remove" catchtap="removePackItem" data-index="{{index}}">
+            <icon name="close" size="xs" />
+          </view>
+        </view>
+        <view
+          wx:if="{{packItems.length < maxPackItems}}"
+          class="pack-grid__add"
+          bindtap="choosePackItems"
+        >
+          <icon name="plusDark" size="md" />
+          <text>添加</text>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="preview" bindtap="chooseFile">
+      <video
+        wx:if="{{tempFilePath && mediaType === 'video'}}"
+        class="preview__video"
+        src="{{tempFilePath}}"
+        controls
+      />
+      <image
+        wx:elif="{{tempFilePath}}"
+        class="preview__image"
+        src="{{tempFilePath}}"
+        mode="aspectFill"
+      />
+      <view wx:else class="preview__placeholder">
+        <view class="preview__icon-wrap">
+          <icon name="plusDark" size="lg" />
+        </view>
+        <text class="preview__text">{{category === '视频' ? '点击选择视频' : '点击选择图片'}}</text>
+        <text class="preview__hint">支持 JPG、PNG、GIF、MP4</text>
+      </view>
+      <view wx:if="{{tempFilePath}}" class="preview__clear" catchtap="clearFile">
+        <icon name="close" size="xs" />
+      </view>
+    </view>
+  </block>
+
+  <view class="form-card">
     <view class="form-item">
       <text class="form-item__label">标题</text>
       <input
         class="form-item__input"
-        placeholder="选填，默认用文件名"
+        placeholder="{{isPackMode ? '选填，如：可爱猫猫表情包' : '选填，默认用文件名'}}"
+        placeholder-class="input-placeholder"
         value="{{title}}"
         bindinput="onTitleInput"
         maxlength="50"
@@ -59,7 +112,8 @@
       <text class="form-item__label">描述</text>
       <textarea
         class="form-item__textarea"
-        placeholder="选填"
+        placeholder="选填，添加一段描述"
+        placeholder-class="input-placeholder"
         value="{{description}}"
         bindinput="onDescInput"
         maxlength="200"
@@ -68,10 +122,35 @@
     </view>
   </view>
 
-  <view
-    class="btn-primary submit-btn {{uploading ? 'submit-btn--disabled' : ''}}"
-    bindtap="submit"
-  >
-    {{uploading ? '上传中...' : '发布到图库'}}
+  <view class="submit-area">
+    <view
+      class="btn-primary submit-btn {{uploading ? 'submit-btn--loading' : ''}}"
+      bindtap="submit"
+    >
+      <view wx:if="{{uploading}}" class="btn-spinner"></view>
+      <icon wx:else name="uploadWhite" size="sm" />
+      <text>{{uploading ? '上传中...' : (isPackMode ? '发布表情包套装' : '发布到图库')}}</text>
+    </view>
+
+    <view wx:if="{{uploading}}" class="upload-progress-card">
+      <view class="upload-progress-card__head">
+        <text class="upload-progress-card__label">{{uploadProgressText}}</text>
+        <text class="upload-progress-card__percent">{{uploadPercent}}%</text>
+      </view>
+      <view class="upload-progress-card__track">
+        <view class="upload-progress-card__fill" style="width: {{uploadPercent}}%;"></view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{uploading}}" class="upload-mask" catchtouchmove="noop">
+    <view class="upload-panel">
+      <view class="upload-panel__spinner"></view>
+      <text class="upload-panel__title">{{uploadProgressText}}</text>
+      <view class="upload-panel__track">
+        <view class="upload-panel__fill" style="width: {{uploadPercent}}%;"></view>
+      </view>
+      <text class="upload-panel__percent">{{uploadPercent}}%</text>
+    </view>
   </view>
 </view>

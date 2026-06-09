@@ -1,92 +1,71 @@
-const path = require('path')
-const fs = require('fs')
 const express = require('express')
-const multer = require('multer')
-const { v4: uuidv4 } = require('uuid')
 const {
   normalizeCategory,
-  normalizeSubCategory,
-  buildStoragePath
+  normalizeSubCategory
 } = require('../constants/categories')
 const { authRequired, adminRequired } = require('../middleware/auth')
-const { createMedia, updateMedia, deleteMedia, getImageById, CONTENT_DIR } = require('../data/store')
+const { createMedia, createMediaPack, updateMedia, deleteMedia, getImageById } = require('../data/store')
 
 const router = express.Router()
 
-function getCategoryFromReq(req) {
-  return normalizeCategory(req.query.category || req.body.category)
-}
-
-function getSubCategoryFromReq(req) {
-  const category = getCategoryFromReq(req)
-  return normalizeSubCategory(category, req.query.subCategory || req.body.subCategory)
-}
-
-function ensureDir(dir) {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true })
-  }
-}
-
-const storage = multer.diskStorage({
-  destination: (req, _file, cb) => {
-    const category = getCategoryFromReq(req)
-    const subCategory = getSubCategoryFromReq(req)
-    const dir = subCategory
-      ? path.join(CONTENT_DIR, category, subCategory)
-      : path.join(CONTENT_DIR, category)
-    ensureDir(dir)
-    cb(null, dir)
-  },
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase() || '.jpg'
-    cb(null, `${Date.now()}-${uuidv4().slice(0, 8)}${ext}`)
-  }
-})
-
-const upload = multer({
-  storage,
-  limits: { fileSize: 20 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    if (file.mimetype.startsWith('image/') || file.mimetype.startsWith('video/')) {
-      cb(null, true)
-    } else {
-      cb(new Error('仅支持图片或视频文件'))
-    }
-  }
-})
-
 router.use(authRequired, adminRequired)
 
-router.post('/upload', upload.single('file'), (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ code: 400, message: '请上传文件' })
-  }
-
-  const category = getCategoryFromReq(req)
-  const subCategory = getSubCategoryFromReq(req)
+router.post('/media/pack', (req, res) => {
+  const previewFileId = (req.body.previewFileId || '').trim()
+  const itemFileIds = Array.isArray(req.body.itemFileIds) ? req.body.itemFileIds : []
   const title = (req.body.title || '').trim()
   const description = (req.body.description || '').trim()
-  const isVideo = category === '视频'
-  const isValid = isVideo
-    ? req.file.mimetype.startsWith('video/')
-    : req.file.mimetype.startsWith('image/')
+  const category = normalizeCategory(req.body.category)
+  const subCategory = normalizeSubCategory(category, req.body.subCategory)
 
-  if (!isValid) {
-    fs.unlinkSync(req.file.path)
-    return res.status(400).json({
-      code: 400,
-      message: isVideo ? '视频分类请选择视频文件' : '该分类请选择图片文件'
-    })
+  if (category !== '表情包') {
+    return res.status(400).json({ code: 400, message: '仅表情包支持套装上传' })
   }
 
-  const relativePath = buildStoragePath(category, subCategory, req.file.filename)
-  const type = isVideo ? 'video' : 'image'
-  const finalTitle = title || path.basename(req.file.filename, path.extname(req.file.filename))
+  if (!previewFileId || !previewFileId.startsWith('cloud://')) {
+    return res.status(400).json({ code: 400, message: '无效的预览图 ID' })
+  }
 
-  createMedia({
-    relativePath,
-    title: finalTitle,
+  const validItems = itemFileIds.filter((id) => typeof id === 'string' && id.startsWith('cloud://'))
+  if (!validItems.length) {
+    return res.status(400).json({ code: 400, message: '请至少上传一张表情包' })
+  }
+
+  try {
+    const media = createMediaPack({
+      previewFileId,
+      itemFileIds: validItems,
+      title: title || '未命名表情包',
+      description,
+      category,
+      subCategory
+    })
+
+    res.json({
+      code: 0,
+      message: '上传成功',
+      data: media
+    })
+  } catch (err) {
+    res.status(400).json({ code: 400, message: err.message || '创建套装失败' })
+  }
+})
+
+router.post('/media', (req, res) => {
+  const fileId = (req.body.fileId || '').trim()
+  const title = (req.body.title || '').trim()
+  const description = (req.body.description || '').trim()
+  const category = normalizeCategory(req.body.category)
+  const subCategory = normalizeSubCategory(category, req.body.subCategory)
+  const type = req.body.type === 'video' ? 'video' : 'image'
+
+  if (!fileId || !fileId.startsWith('cloud://')) {
+    return res.status(400).json({ code: 400, message: '无效的云文件 ID' })
+  }
+
+  const media = createMedia({
+    fileId,
+    title: title || '未命名',
     description,
     category,
     subCategory,
@@ -96,7 +75,7 @@ router.post('/upload', upload.single('file'), (req, res) => {
   res.json({
     code: 0,
     message: '上传成功',
-    data: { id: relativePath, type, category, subCategory }
+    data: media
   })
 })
 
@@ -109,14 +88,27 @@ router.put('/media/:id', (req, res) => {
   }
 
   try {
-    const updated = updateMedia(id, {
+    const result = updateMedia(id, {
       title: req.body.title,
       description: req.body.description,
       category: req.body.category,
-      subCategory: req.body.subCategory
+      subCategory: req.body.subCategory,
+      type: req.body.type,
+      fileId: req.body.fileId,
+      previewFileId: req.body.previewFileId,
+      itemFileIds: Array.isArray(req.body.itemFileIds) ? req.body.itemFileIds : undefined
     })
 
-    res.json({ code: 0, message: '更新成功', data: updated })
+    if (!result || !result.media) {
+      return res.status(404).json({ code: 404, message: '内容不存在' })
+    }
+
+    res.json({
+      code: 0,
+      message: '更新成功',
+      data: result.media,
+      oldFileIds: result.oldFileIds || []
+    })
   } catch (err) {
     res.status(400).json({ code: 400, message: err.message || '更新失败' })
   }
@@ -124,14 +116,20 @@ router.put('/media/:id', (req, res) => {
 
 router.delete('/media/:id', (req, res) => {
   const id = decodeURIComponent(req.params.id)
-  const media = getImageById(id)
+  const media = deleteMedia(id)
 
   if (!media) {
     return res.status(404).json({ code: 404, message: '内容不存在' })
   }
 
-  deleteMedia(id)
-  res.json({ code: 0, message: '删除成功' })
+  res.json({
+    code: 0,
+    message: '删除成功',
+    data: {
+      fileId: media.fileId || '',
+      fileIds: media.fileIds || [media.fileId].filter(Boolean)
+    }
+  })
 })
 
 module.exports = router

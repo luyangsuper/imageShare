@@ -1,23 +1,28 @@
 const { v4: uuidv4 } = require('uuid')
 const { getDb } = require('./index')
 const { ADMIN_OPENIDS } = require('../config')
+const { getRoleLabel, normalizeRole, DEFAULT_ROLE } = require('../constants/roles')
 
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000
 
 function isAdminOpenid(openid) {
-  const db = getDb()
-  const setting = db.prepare("SELECT value FROM settings WHERE key = 'admin_openids'").get()
-  const fromDb = setting ? JSON.parse(setting.value) : []
-  const all = new Set([...ADMIN_OPENIDS, ...fromDb])
-  return all.has(openid)
+  return ADMIN_OPENIDS.includes(openid)
 }
 
 function getRole(openid) {
-  return isAdminOpenid(openid) ? 'admin' : 'user'
+  if (isAdminOpenid(openid)) return 'admin'
+  return DEFAULT_ROLE
 }
 
-function getRoleLabel(role) {
-  return role === 'admin' ? '管理员SVIP' : '普通用户'
+function formatUser(row) {
+  const role = normalizeRole(row.role)
+  return {
+    openid: row.openid,
+    nickname: row.nickname,
+    avatar: row.avatar,
+    role,
+    roleLabel: getRoleLabel(role)
+  }
 }
 
 function upsertUser({ openid, nickname = '', avatar = '' }) {
@@ -46,14 +51,7 @@ function getUserByOpenid(openid) {
   const db = getDb()
   const row = db.prepare('SELECT * FROM users WHERE openid = ?').get(openid)
   if (!row) return null
-
-  return {
-    openid: row.openid,
-    nickname: row.nickname,
-    avatar: row.avatar,
-    role: row.role,
-    roleLabel: getRoleLabel(row.role)
-  }
+  return formatUser(row)
 }
 
 function createSession(openid) {
@@ -91,6 +89,7 @@ module.exports = {
   createSession,
   getSession,
   deleteSession,
+  getRole,
   getRoleLabel,
   isAdminOpenid
 }

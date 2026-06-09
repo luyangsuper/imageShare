@@ -1,0 +1,7 @@
+<image
+  wx:if="{{src}}"
+  class="icon"
+  src="{{src}}"
+  mode="aspectFit"
+  style="width: {{dimension}}rpx; height: {{dimension}}rpx;"
+/>

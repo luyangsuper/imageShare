@@ -1,5 +1,6 @@
 const TOKEN_KEY = 'token'
 const USER_KEY = 'user'
+const theme = require('./theme')
 
 const getToken = () => wx.getStorageSync(TOKEN_KEY) || ''
 
@@ -10,6 +11,11 @@ const setAuth = (token, user) => {
   if (app) {
     app.globalData.user = user
     app.globalData.token = token
+  }
+  const applied = theme.syncGlobal(user?.role || theme.DEFAULT_ROLE)
+  if (app) {
+    app.globalData.themeKey = applied.key
+    app.globalData.themeStyle = applied.style
   }
 }
 
@@ -28,6 +34,11 @@ const clearAuth = () => {
     app.globalData.user = null
     app.globalData.token = ''
   }
+  const applied = theme.syncGlobal(theme.DEFAULT_ROLE)
+  if (app) {
+    app.globalData.themeKey = applied.key
+    app.globalData.themeStyle = applied.style
+  }
 }
 
 const isLoggedIn = () => !!getToken()
@@ -35,6 +46,11 @@ const isLoggedIn = () => !!getToken()
 const isAdmin = () => {
   const user = getUser()
   return !!(user && user.role === 'admin')
+}
+
+const getRole = () => {
+  const user = getUser()
+  return (user && user.role) || 'user'
 }
 
 const redirectToLogin = () => {
@@ -56,6 +72,7 @@ module.exports = {
   clearAuth,
   isLoggedIn,
   isAdmin,
+  getRole,
   redirectToLogin,
   ensureLogin
 }

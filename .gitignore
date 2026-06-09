@@ -5,12 +5,10 @@ project.private.config.json
 node_modules/
 server/node_modules/
 
-# 本地数据
+# 数据库
 server/data/app.db
 server/data/app.db-shm
 server/data/app.db-wal
-server/data/images.json
-server/content/meta.json
 
 # 日志
 *.log

@@ -1,6 +1,23 @@
-// 端口需与 server/config.js 保持一致；真机调试时改成局域网 IP，例如 http://192.168.1.100:4567
-// 开发者工具里建议用 127.0.0.1，比 localhost 更稳定
-const DEV_BASE_URL = 'http://127.0.0.1:4567'
+// 端口需与 server/config.js 保持一致
+const PORT = 4567
+
+// 真机/预览用：换 WiFi 或热点后改这里（ipconfig 查看 WLAN 的 IPv4）
+const LAN_HOST = '10.78.0.158'
+
+function getBaseUrl() {
+  try {
+    const { platform } = wx.getSystemInfoSync()
+    if (platform === 'devtools') {
+      return `http://127.0.0.1:${PORT}`
+    }
+  } catch (e) {
+    // 非小程序环境（如单元测试）
+  }
+  return `http://${LAN_HOST}:${PORT}`
+}
+
 module.exports = {
-  BASE_URL: DEV_BASE_URL
+  PORT,
+  LAN_HOST,
+  getBaseUrl
 }

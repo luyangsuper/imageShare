@@ -1,12 +1,20 @@
-const fs = require('fs')
-const path = require('path')
-const { getDb, CONTENT_DIR } = require('./index')
-const { CATEGORY_TREE, formatCategoryLabel, buildStoragePath, normalizeCategory, normalizeSubCategory } = require('../constants/categories')
+const { getDb } = require('./index')
+const { CATEGORY_TREE, formatCategoryLabel, normalizeCategory, normalizeSubCategory } = require('../constants/categories')
+
+function rowToPackItem(row) {
+  return {
+    id: row.file_id,
+    fileId: row.file_id,
+    url: row.file_id,
+    sortOrder: row.sort_order
+  }
+}
 
 function rowToMedia(row) {
-  return {
-    id: row.relative_path,
-    url: `/content/images/${row.relative_path}`,
+  const media = {
+    id: row.file_id,
+    fileId: row.file_id,
+    url: row.file_id,
     title: row.title,
     description: row.description,
     category: row.category,
@@ -15,30 +23,68 @@ function rowToMedia(row) {
     type: row.type,
     createdAt: row.created_at
   }
+
+  if (row.type === 'pack') {
+    media.itemCount = row.item_count || 0
+  }
+
+  return media
 }
 
-function getImages({ page = 1, pageSize = 10, category = '', subCategory = '' } = {}) {
+function getPackItems(packFileId) {
+  const db = getDb()
+  const rows = db.prepare(`
+    SELECT file_id, sort_order
+    FROM media_pack_items
+    WHERE pack_file_id = ?
+    ORDER BY sort_order ASC, id ASC
+  `).all(packFileId)
+
+  return rows.map(rowToPackItem)
+}
+
+function getPackFileIds(packFileId) {
+  const items = getPackItems(packFileId)
+  return [packFileId, ...items.map((item) => item.fileId)]
+}
+
+function getImages({ page = 1, pageSize = 10, category = '', subCategory = '', keyword = '' } = {}) {
   const db = getDb()
   const offset = (page - 1) * pageSize
   const params = []
   const conditions = []
 
   if (category) {
-    conditions.push('category = ?')
+    conditions.push('m.category = ?')
     params.push(category)
   }
 
   if (subCategory) {
-    conditions.push('sub_category = ?')
+    conditions.push('m.sub_category = ?')
     params.push(subCategory)
   }
 
+  const trimmedKeyword = (keyword || '').trim()
+  if (trimmedKeyword) {
+    conditions.push('(m.title LIKE ? OR m.description LIKE ?)')
+    const pattern = `%${trimmedKeyword}%`
+    params.push(pattern, pattern)
+  }
+
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
-  const total = db.prepare(`SELECT COUNT(*) AS count FROM media ${where}`).get(...params).count
+  const total = db.prepare(`SELECT COUNT(*) AS count FROM media m ${where}`).get(...params).count
   const rows = db.prepare(`
-    SELECT * FROM media
+    SELECT
+      m.*,
+      CASE
+        WHEN m.type = 'pack' THEN (
+          SELECT COUNT(*) FROM media_pack_items p WHERE p.pack_file_id = m.file_id
+        )
+        ELSE 0
+      END AS item_count
+    FROM media m
     ${where}
-    ORDER BY created_at DESC
+    ORDER BY m.created_at DESC
     LIMIT ? OFFSET ?
   `).all(...params, pageSize, offset)
 
@@ -49,98 +95,224 @@ function getImages({ page = 1, pageSize = 10, category = '', subCategory = '' } 
   }
 }
 
-function getImageById(relativePath) {
+function getImageById(fileId) {
   const db = getDb()
-  const row = db.prepare('SELECT * FROM media WHERE relative_path = ?').get(relativePath)
-  return row ? rowToMedia(row) : null
+  const row = db.prepare(`
+    SELECT
+      m.*,
+      CASE
+        WHEN m.type = 'pack' THEN (
+          SELECT COUNT(*) FROM media_pack_items p WHERE p.pack_file_id = m.file_id
+        )
+        ELSE 0
+      END AS item_count
+    FROM media m
+    WHERE m.file_id = ?
+  `).get(fileId)
+
+  if (!row) return null
+
+  const media = rowToMedia(row)
+  if (media.type === 'pack') {
+    media.items = getPackItems(fileId)
+  }
+  return media
 }
 
 function getCategories() {
   return CATEGORY_TREE
 }
 
-function createMedia({ relativePath, title, description, category, subCategory, type }) {
+function createMedia({ fileId, title, description, category, subCategory, type }) {
   const db = getDb()
   const now = Date.now()
 
   db.prepare(`
     INSERT INTO media (
-      relative_path, title, description, category, sub_category, type, created_at, updated_at
+      file_id, title, description, category, sub_category, type, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(relativePath, title, description, category, subCategory || '', type, now, now)
+  `).run(fileId, title, description, category, subCategory || '', type, now, now)
 
-  return getImageById(relativePath)
+  return getImageById(fileId)
 }
 
-function updateMediaRecord(oldPath, { title, description, category, subCategory, type, newRelativePath }) {
+function createMediaPack({ previewFileId, itemFileIds, title, description, category, subCategory }) {
   const db = getDb()
   const now = Date.now()
-  const targetPath = newRelativePath || oldPath
+  const uniqueItems = [...new Set((itemFileIds || []).filter(Boolean))]
 
-  db.prepare(`
-    UPDATE media
-    SET relative_path = ?, title = ?, description = ?, category = ?, sub_category = ?, type = ?, updated_at = ?
-    WHERE relative_path = ?
-  `).run(targetPath, title, description, category, subCategory || '', type, now, oldPath)
+  if (!previewFileId || uniqueItems.length === 0) {
+    throw new Error('预览图和表情包内容不能为空')
+  }
 
-  return getImageById(targetPath)
+  const insertPack = db.transaction(() => {
+    db.prepare(`
+      INSERT INTO media (
+        file_id, title, description, category, sub_category, type, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, 'pack', ?, ?)
+    `).run(previewFileId, title, description, category, subCategory || '', now, now)
+
+    const insertItem = db.prepare(`
+      INSERT INTO media_pack_items (pack_file_id, file_id, sort_order, created_at)
+      VALUES (?, ?, ?, ?)
+    `)
+
+    uniqueItems.forEach((fileId, index) => {
+      insertItem.run(previewFileId, fileId, index, now)
+    })
+  })
+
+  insertPack()
+  return getImageById(previewFileId)
 }
 
-function moveMediaFile(oldRelativePath, category, subCategory) {
-  const oldFull = path.join(CONTENT_DIR, oldRelativePath)
-  if (!fs.existsSync(oldFull)) {
-    throw new Error('文件不存在')
+function updateMediaPack(oldPackFileId, payload) {
+  const current = getImageById(oldPackFileId)
+  if (!current || current.type !== 'pack') {
+    throw new Error('不是表情包套装')
   }
 
-  const filename = path.basename(oldRelativePath)
-  const newRelativePath = buildStoragePath(category, subCategory, filename)
-  const newFull = path.join(CONTENT_DIR, newRelativePath)
+  const db = getDb()
+  const now = payload.now || Date.now()
+  const oldFileIds = []
+  const newPreviewFileId = payload.previewFileId && payload.previewFileId.startsWith('cloud://')
+    ? payload.previewFileId
+    : oldPackFileId
 
-  if (oldFull === newFull) {
-    return oldRelativePath
+  if (newPreviewFileId !== oldPackFileId) {
+    oldFileIds.push(oldPackFileId)
   }
 
-  fs.mkdirSync(path.dirname(newFull), { recursive: true })
+  const oldItemIds = getPackItems(oldPackFileId).map((item) => item.fileId)
+  const itemFileIds = Array.isArray(payload.itemFileIds)
+    ? payload.itemFileIds.filter((id) => typeof id === 'string' && id.startsWith('cloud://'))
+    : null
 
-  if (fs.existsSync(newFull)) {
-    throw new Error('目标路径已存在同名文件')
+  if (itemFileIds && itemFileIds.length === 0) {
+    throw new Error('请至少保留一张表情包')
   }
 
-  fs.renameSync(oldFull, newFull)
-  return newRelativePath
+  const updatePack = db.transaction(() => {
+    if (newPreviewFileId !== oldPackFileId) {
+      db.prepare(`
+        UPDATE media
+        SET file_id = ?, title = ?, description = ?, category = ?, sub_category = ?, updated_at = ?
+        WHERE file_id = ?
+      `).run(
+        newPreviewFileId,
+        payload.title,
+        payload.description,
+        payload.category,
+        payload.subCategory || '',
+        now,
+        oldPackFileId
+      )
+
+      db.prepare(`
+        UPDATE media_pack_items
+        SET pack_file_id = ?
+        WHERE pack_file_id = ?
+      `).run(newPreviewFileId, oldPackFileId)
+    } else {
+      db.prepare(`
+        UPDATE media
+        SET title = ?, description = ?, category = ?, sub_category = ?, updated_at = ?
+        WHERE file_id = ?
+      `).run(
+        payload.title,
+        payload.description,
+        payload.category,
+        payload.subCategory || '',
+        now,
+        oldPackFileId
+      )
+    }
+
+    if (itemFileIds) {
+      oldItemIds.forEach((id) => {
+        if (!itemFileIds.includes(id)) {
+          oldFileIds.push(id)
+        }
+      })
+
+      db.prepare('DELETE FROM media_pack_items WHERE pack_file_id = ?').run(newPreviewFileId)
+      const insertItem = db.prepare(`
+        INSERT INTO media_pack_items (pack_file_id, file_id, sort_order, created_at)
+        VALUES (?, ?, ?, ?)
+      `)
+      itemFileIds.forEach((id, index) => {
+        insertItem.run(newPreviewFileId, id, index, now)
+      })
+    }
+  })
+
+  updatePack()
+  return { media: getImageById(newPreviewFileId), oldFileIds }
 }
 
-function updateMedia(relativePath, payload) {
-  const current = getImageById(relativePath)
+function updateMedia(fileId, payload) {
+  const current = getImageById(fileId)
   if (!current) return null
 
   const category = normalizeCategory(payload.category || current.category)
-  const subCategory = normalizeSubCategory(category, payload.subCategory !== undefined ? payload.subCategory : current.subCategory)
+  const subCategory = normalizeSubCategory(
+    category,
+    payload.subCategory !== undefined ? payload.subCategory : current.subCategory
+  )
   const title = (payload.title !== undefined ? payload.title : current.title).trim()
   const description = (payload.description !== undefined ? payload.description : current.description).trim()
-  const type = payload.type || current.type
+  const type = current.type === 'pack'
+    ? 'pack'
+    : (payload.type === 'video' || category === '视频' ? 'video' : 'image')
+  const now = Date.now()
 
-  const newRelativePath = moveMediaFile(relativePath, category, subCategory)
-
-  return updateMediaRecord(relativePath, {
-    title,
-    description,
-    category,
-    subCategory,
-    type,
-    newRelativePath
-  })
-}
-
-function deleteMedia(relativePath) {
-  const db = getDb()
-  const fullPath = path.join(CONTENT_DIR, relativePath)
-
-  if (fs.existsSync(fullPath)) {
-    fs.unlinkSync(fullPath)
+  if (current.type === 'pack') {
+    return updateMediaPack(fileId, {
+      title,
+      description,
+      category,
+      subCategory,
+      now,
+      previewFileId: payload.previewFileId,
+      itemFileIds: payload.itemFileIds
+    })
   }
 
-  return db.prepare('DELETE FROM media WHERE relative_path = ?').run(relativePath)
+  const newFileId = (payload.fileId || '').trim()
+  const db = getDb()
+  const oldFileIds = []
+
+  if (newFileId && newFileId !== fileId && newFileId.startsWith('cloud://')) {
+    oldFileIds.push(fileId)
+    db.prepare(`
+      UPDATE media
+      SET file_id = ?, title = ?, description = ?, category = ?, sub_category = ?, type = ?, updated_at = ?
+      WHERE file_id = ?
+    `).run(newFileId, title, description, category, subCategory || '', type, now, fileId)
+
+    return { media: getImageById(newFileId), oldFileIds }
+  }
+
+  db.prepare(`
+    UPDATE media
+    SET title = ?, description = ?, category = ?, sub_category = ?, type = ?, updated_at = ?
+    WHERE file_id = ?
+  `).run(title, description, category, subCategory || '', type, now, fileId)
+
+  return { media: getImageById(fileId), oldFileIds }
+}
+
+function deleteMedia(fileId) {
+  const current = getImageById(fileId)
+  if (!current) return null
+
+  const db = getDb()
+  const fileIds = current.type === 'pack' ? getPackFileIds(fileId) : [fileId]
+
+  db.prepare('DELETE FROM media_pack_items WHERE pack_file_id = ?').run(fileId)
+  db.prepare('DELETE FROM media WHERE file_id = ?').run(fileId)
+
+  return { ...current, fileIds }
 }
 
 module.exports = {
@@ -148,6 +320,8 @@ module.exports = {
   getImageById,
   getCategories,
   createMedia,
+  createMediaPack,
   updateMedia,
-  deleteMedia
+  deleteMedia,
+  getPackFileIds
 }

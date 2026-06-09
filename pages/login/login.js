@@ -1,13 +1,20 @@
 const auth = require('../../utils/auth')
 const api = require('../../utils/api')
+const { getBaseUrl } = require('../../utils/config')
+const themeBehavior = require('../../behaviors/theme')
 
 Page({
+  behaviors: [themeBehavior],
+
   data: {
     loading: true,
-    error: ''
+    error: '',
+    devHint: ''
   },
 
   onLoad() {
+    this.applyPageTheme()
+    this.setData({ devHint: `后台地址: ${getBaseUrl()}` })
     this.handleLogin()
   },
 

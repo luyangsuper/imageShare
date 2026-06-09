@@ -1,9 +1,14 @@
 <view class="card" bindtap="onTap">
-  <view wx:if="{{image.type === 'video'}}" class="card__video-wrap">
-    <text class="card__play">▶</text>
-    <text class="card__video-tag">视频</text>
+  <view class="card__media">
+    <view wx:if="{{image.type === 'video'}}" class="card__video-wrap">
+      <text class="card__play">▶</text>
+      <text class="card__video-tag">视频</text>
+    </view>
+    <block wx:else>
+      <image class="card__image" src="{{image.url}}" mode="aspectFill" lazy-load />
+      <text wx:if="{{image.type === 'pack'}}" class="card__pack-badge">{{image.itemCount}} 张</text>
+    </block>
   </view>
-  <image wx:else class="card__image" src="{{image.url}}" mode="aspectFill" lazy-load />
   <view class="card__info">
     <text class="card__title">{{image.title}}</text>
     <view class="card__meta">
